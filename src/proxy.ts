@@ -6,7 +6,22 @@ import type { NextRequest } from "next/server";
  * Handles request interception, response headers, and route filtering.
  * Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
  */
-export function proxy(_request: NextRequest) {
+export function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  // Protect client dashboard route
+  if (pathname.startsWith("/dashboard")) {
+    const sessionToken = 
+      request.cookies.get("better-auth.session_token")?.value ||
+      request.cookies.get("__Secure-better-auth.session_token")?.value;
+
+    if (!sessionToken) {
+      const signInUrl = new URL("/auth/sign-in", request.url);
+      signInUrl.searchParams.set("callbackUrl", pathname);
+      return NextResponse.redirect(signInUrl);
+    }
+  }
+
   return NextResponse.next();
 }
 

@@ -77,8 +77,16 @@ export function Header() {
           })}
         </nav>
 
-        {/* Right CTA Button */}
-        <div className="hidden md:flex items-center">
+        {/* Right CTA Button & Client Portal */}
+        <div className="hidden md:flex items-center space-x-3">
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold text-stone-700 bg-stone-100/80 hover:bg-stone-200/80 border border-stone-200/60 transition-all cursor-pointer"
+          >
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span>Portal</span>
+          </Link>
+
           <MagneticButton href="/contact" variant="primary">
             Let&apos;s Build 🚀
           </MagneticButton>
