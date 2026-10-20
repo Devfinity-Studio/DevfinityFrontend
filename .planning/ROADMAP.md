@@ -97,4 +97,21 @@
       2. *"High-Performance Workflows with Next.js, TypeScript, and Drizzle ORM"*
   - **4. Community Authority & Leadership Footprint:**
     - Visually striking 'Community & Leadership' showcase highlighting real-world technical footprint: organizing GDG Baroda DevFest 2025 and robotics competitions at IIT Bombay's Techfest (Cozmoclench).
-
+## Phase 9: Dodo Payments Integration & Studio Retainer Checkout Architecture
+- **Goal:** Integrate Dodo Payments into Devfinity's Next.js 16 App Router architecture as the Merchant of Record (MoR), enabling transparent studio pricing, one-time project sprint deposits, recurring retainer subscriptions, cryptographic webhook verification via Standard Webhooks, and self-serve customer billing portal sessions.
+- **Deliverables:**
+  - **1. Dodo SDK Core & Environment Configuration:**
+    - Install and configure `@dodopayments/nextjs` / `dodopayments` SDK with TypeScript strict type definitions.
+    - Setup `src/lib/dodo-env.ts` and `src/lib/dodo.ts` environment helpers defaulting safely to `test_mode` during development.
+    - Configure environment variables (`DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY`, `DODO_PAYMENTS_ENVIRONMENT`, `DODO_PAYMENTS_RETURN_URL`).
+  - **2. Next.js App Router API Route Handlers:**
+    - Checkout Session Endpoint (`/api/checkout`): Create hosted checkout sessions via `client.checkoutSessions.create` with custom customer metadata, dynamic product cart, and return URLs.
+    - Webhook Verification Route (`/api/webhook/dodo`): Cryptographic HMAC-SHA256 signature verification over raw request body (`webhook-id`, `webhook-timestamp`, `webhook-signature`), handling `payment.succeeded`, `subscription.active`, `subscription.renewed`, and `subscription.cancelled` with idempotency.
+    - Customer Portal Route (`/api/customer-portal`): Authenticated endpoint generating time-bound portal sessions for clients to view invoices and manage payment methods.
+  - **3. Studio Retainer & Pricing Showcase UI ("Light Mode Plus" Aesthetic):**
+    - High-conversion pricing & package tier selector (`/pricing` or embedded on `/services`) styled with glassmorphism, gradient badges, and interactive feature matrices (Sprint Deposits, Full-Stack Retainers, Advisory Sprints).
+    - Client-side checkout triggers with overlay or redirect flows and clear feedback.
+    - Post-checkout confirmation routes (`/checkout/success` and `/checkout/cancel`) with clear client onboarding steps and human attribution to Devansh & Heena.
+  - **4. Compliance & Merchant of Record Alignment:**
+    - Cross-link MoR invoicing and taxation transparency in Devfinity legal documentation (`/refund`, `/terms`, `/privacy`).
+    - Adhere strictly to Devfinity AGENTS.md standards: canonical domain `https://devfinity.net`, zero AI mentions in client-facing copy, attributed to Devansh & Heena.
