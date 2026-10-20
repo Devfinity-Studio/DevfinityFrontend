@@ -85,6 +85,9 @@ export function Footer() {
       {/* Secondary Compliance & Ethical Governance Row */}
       <div className="container mx-auto px-4 md:px-8 mt-8 pt-8 border-t border-black/[0.05] flex flex-col md:flex-row items-center justify-between gap-4 text-xs font-mono text-zinc-600">
         <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-5 gap-y-2">
+          <Link href="/pricing" className="font-semibold text-zinc-800 hover:text-blue-600 transition-colors">
+            Pricing & Retainers
+          </Link>
           <Link href="/privacy" className="hover:text-blue-600 transition-colors">
             Privacy Policy
           </Link>

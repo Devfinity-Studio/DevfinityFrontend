@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: "Refund Policy",
   description: "Devfinity's transparent refund terms, milestone acceptance criteria, and sprint cancellation policies for digital engineering services.",
   alternates: {
-    canonical: "/refund",
+    canonical: "https://devfinity.net/refund",
   },
   openGraph: {
     title: "Refund Policy | Devfinity Studio",
@@ -25,6 +25,7 @@ export default function RefundPage() {
     { id: "consultations", label: "3. Technical Consultations & Onboarding" },
     { id: "cancellations", label: "4. Project Cancellations & Termination" },
     { id: "disputes", label: "5. Dispute Escalation Process" },
+    { id: "mor-billing", label: "6. Merchant of Record & Payment Gateway (Dodo Payments)" },
   ];
 
   return (
@@ -112,6 +113,18 @@ export default function RefundPage() {
         </h2>
         <p className="text-zinc-700 leading-relaxed text-sm md:text-base">
           If you have questions regarding a milestone charge or believe an error occurred, please contact our financial operations team at <a href="mailto:info@devfinity.net" className="text-blue-600 font-bold hover:underline">info@devfinity.net</a>. We work constructively to resolve concerns within 5 business days.
+        </p>
+      </section>
+
+      <section id="mor-billing" className="space-y-3 pt-2">
+        <h2 className="text-2xl font-black text-zinc-900 tracking-tight border-b border-black/[0.06] pb-2">
+          6. Merchant of Record &amp; Payment Gateway (Dodo Payments)
+        </h2>
+        <p className="text-zinc-700 leading-relaxed text-sm md:text-base">
+          Devfinity utilizes <strong>Dodo Payments</strong> as our global Merchant of Record (MoR) for online credit card transactions, sprint deposits, and retainer billing. Dodo Payments handles international invoicing, currency conversion, VAT/GST calculation, and PCI-DSS compliance.
+        </p>
+        <p className="text-zinc-700 leading-relaxed text-sm md:text-base">
+          When an authorized refund is approved under our milestone policy, the reversal is initiated through Dodo Payments and credited back to your original payment method. Depending on your financial institution, funds will typically appear in your account within 5 to 10 business days.
         </p>
       </section>
     </LegalLayout>

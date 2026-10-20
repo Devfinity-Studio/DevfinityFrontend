@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: "Terms of Service",
   description: "Devfinity's terms of service, bespoke engineering scope, code ownership transfer guarantees, and liability limitations.",
   alternates: {
-    canonical: "/terms",
+    canonical: "https://devfinity.net/terms",
   },
   openGraph: {
     title: "Terms of Service | Devfinity Studio",
@@ -102,10 +102,16 @@ export default function TermsPage() {
 
       <section id="payments" className="space-y-3 pt-2">
         <h2 className="text-2xl font-black text-zinc-900 tracking-tight border-b border-black/[0.06] pb-2">
-          4. Milestone Commitments &amp; Payment
+          4. Milestone Commitments, Retainers &amp; Merchant of Record
         </h2>
         <p className="text-zinc-700 leading-relaxed text-sm md:text-base">
-          Engineering engagements operate on predefined sprint milestones. Invoices are payable within 14 calendar days of issuance unless customized in the project SOW. Work pauses if invoices remain delinquent past the agreed payment window.
+          Engineering engagements operate on predefined sprint milestones, technical sprint deposits, or monthly retainers. 
+        </p>
+        <p className="text-zinc-700 leading-relaxed text-sm md:text-base">
+          Online checkouts, digital sprint deposits, and ongoing studio retainers are processed securely by <strong>Dodo Payments</strong> acting as our global Merchant of Record (MoR). Dodo Payments is responsible for international transaction processing, currency conversion, VAT/GST compliance, and issuing official tax receipts. 
+        </p>
+        <p className="text-zinc-700 leading-relaxed text-sm md:text-base">
+          Recurring monthly retainers may be cancelled or paused at any time via the self-serve client billing portal or by emailing team@devfinity.net with 14 calendar days&apos; advance notice prior to the upcoming renewal date.
         </p>
       </section>
 

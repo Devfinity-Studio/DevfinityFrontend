@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: "Privacy Policy",
   description: "Devfinity's transparent privacy governance: data minimization, secure telemetry, deletion protocols, and international regulatory compliance.",
   alternates: {
-    canonical: "/privacy",
+    canonical: "https://devfinity.net/privacy",
   },
   openGraph: {
     title: "Privacy Policy | Devfinity Studio",
@@ -68,6 +68,9 @@ export default function PrivacyPage() {
         <ul className="list-disc pl-6 space-y-2 text-zinc-700 text-sm md:text-base">
           <li>
             <strong>Voluntarily Submitted Contact Details:</strong> When you submit our project intake or contact form, we collect your name, work email address, operational project scope, and project briefing.
+          </li>
+          <li>
+            <strong>Payment &amp; Billing Data (Dodo Payments):</strong> When you initiate an engineering package, deposit, or retainer, payment card details, billing addresses, and local tax IDs are collected and encrypted directly by our Merchant of Record, <strong>Dodo Payments Inc.</strong> Devfinity never processes, transmits, or stores full card numbers or sensitive payment authentication data on our servers. Dodo Payments maintains certified PCI-DSS Level 1 compliance.
           </li>
           <li>
             <strong>Strictly Necessary Technical Telemetry:</strong> Essential session cookies, timestamp, and basic user-agent strings required to maintain server stability, security firewalls, and route rendering.
