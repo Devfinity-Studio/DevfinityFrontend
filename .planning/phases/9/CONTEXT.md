@@ -1,88 +1,60 @@
-# Phase 9: Dodo Payments Integration & Studio Retainer Checkout Architecture — Context
+# Phase 9: Client Authentication System Architecture (Better Auth & PostgreSQL/Neon) — Context
 
 **Date:** 2026-10-20  
 **Phase:** 9  
-**Status:** Ready for Planning  
-**Source:** User Discussion (/gsd-discuss-phase)
+**Status:** Ready for Planning & Immediate Execution  
+**Source:** User Requirement (Authentication prerequisite before Dodo Payments integration)
 
 ---
 
 ## 1. Executive Summary & Objective
 
-Integrate Dodo Payments into Devfinity's Next.js 16 App Router platform as the Merchant of Record (MoR) for global payments, sales tax compliance, invoicing, and subscription billing.
+Implement a production-grade, secure authentication system using **Better Auth** backed by **PostgreSQL (Neon Serverless)**.
 
-This phase equips Devfinity with an extensible, developer-friendly pricing and checkout system for studio services, including one-time architecture audits, sprint deposits, and recurring engineering retainers. The system features a config-driven plan catalog, hosted checkout sessions, cryptographic webhook verification via Standard Webhooks, a dedicated post-checkout onboarding hub (`/checkout/success`), and an authenticated customer billing portal endpoint.
+This phase equips Devfinity with authenticated client accounts, session cookies, credential-based sign-in/sign-up, protected dashboard routes, and user profile management in Devfinity's "Light Mode Plus" glassmorphic studio aesthetic.
 
-All customer-facing UI, documentation, and metadata follow Devfinity's "Light Mode Plus" glassmorphic studio aesthetic and strict human attribution directly to founders Devansh & Heena (with zero AI tool accreditation).
+Crucially, Better Auth is chosen because of its official first-class `@dodopayments/better-auth` plugin, ensuring a seamless, native bridge into Phase 10 (Dodo Payments Integration & Retainer Checkout).
+
+All customer-facing UI, documentation, and metadata follow strict human craftsmanship attributed directly to founders Devansh & Heena (with zero AI tool accreditation) and maintain the canonical domain `https://devfinity.net`.
 
 ---
 
 ## 2. Core Implementation Decisions
 
-### 2.1 Developer-Controlled Plan & Pricing Architecture
-- **Config-Driven Source of Truth:** A dedicated TypeScript configuration file ([`src/config/pricing.ts`](file:///e:/work/DevfinityFrontend/src/config/pricing.ts)) defines all plans, pricing, features, billing intervals, and display metadata. The developer can add, edit, or remove plans and update prices in this single location without touching component code.
-- **Initial Starter Plans:**
-  1. **Architecture & Tech Stack Audit:** $950 one-time deposit / fixed fee (deep-dive review, bottleneck remediation roadmap).
-  2. **MVP Sprint Build Deposit:** $3,500 one-time milestone deposit (2-4 week dedicated full-stack development sprint).
-  3. **Dedicated Studio Retainer:** $4,800/month recurring subscription (dedicated engineering capacity, weekly sprints, priority SLA).
-- **Environment Fallbacks:** Each plan maps to a product ID retrieved from environment variables with safe fallback dummy IDs for local development:
-  - `DODO_PRODUCT_ID_AUDIT` (fallback: `'pdt_audit_test'`)
-  - `DODO_PRODUCT_ID_SPRINT` (fallback: `'pdt_sprint_test'`)
-  - `DODO_PRODUCT_ID_RETAINER` (fallback: `'pdt_retainer_test'`)
+### 2.1 Better Auth & Database Engine
+- **Auth Engine:** `better-auth` (v1.x) with React client hooks (`better-auth/react`).
+- **Database Engine:** PostgreSQL using `@neondatabase/serverless` / `pg` connection pool.
+- **Database Connection String:** Configured via `DATABASE_URL` in `.env.local` with fallback mock/memory adapter or graceful failure modes for local builds when the database is offline.
+- **Core Schema Tables:**
+  - `user`: `id`, `name`, `email`, `emailVerified`, `image`, `createdAt`, `updatedAt` (and ready for `dodoCustomerId` in Phase 10).
+  - `session`: `id`, `userId`, `token`, `expiresAt`, `ipAddress`, `userAgent`, `createdAt`, `updatedAt`.
+  - `account`: `id`, `userId`, `accountId`, `providerId`, `accessToken`, `refreshToken`, `expiresAt`, `password`.
+  - `verification`: `id`, `identifier`, `value`, `expiresAt`, `createdAt`, `updatedAt`.
 
-### 2.2 Dodo SDK & Environment Narrowing
-- **SDK Package:** Core official `dodopayments` SDK and framework helpers.
-- **Environment Narrowing:** [`src/lib/dodo-env.ts`](file:///e:/work/DevfinityFrontend/src/lib/dodo-env.ts) strictly types the environment as `'test_mode' | 'live_mode'`, safely defaulting to `'test_mode'` whenever `process.env.DODO_PAYMENTS_ENVIRONMENT !== 'live_mode'`.
-- **Dodo Client Singleton:** [`src/lib/dodo.ts`](file:///e:/work/DevfinityFrontend/src/lib/dodo.ts) exports a configured `DodoPayments` client instance initialized with `bearerToken` and `environment`.
-- **Environment Variables Required:**
-  - `DODO_PAYMENTS_API_KEY`: Bearer token (`dodo_test_...` or `dodo_live_...`)
-  - `DODO_PAYMENTS_WEBHOOK_KEY`: Webhook secret key for Standard Webhooks verification
-  - `DODO_PAYMENTS_ENVIRONMENT`: `'test_mode'` (dev) or `'live_mode'` (production)
-  - `DODO_PAYMENTS_RETURN_URL`: `https://devfinity.net/checkout/success`
+### 2.2 Next.js 16 App Router Integration
+- **Server Auth Instance (`src/lib/auth.ts`):** Initializes `betterAuth` with PostgreSQL pool, email/password credentials provider, session expiration policies, and secret configuration.
+- **Browser Client (`src/lib/auth-client.ts`):** Exports `createAuthClient` with `signIn`, `signUp`, `signOut`, `useSession`.
+- **Catch-All Route Handler (`src/app/api/auth/[...all]/route.ts`):** Mounts `toNextJsHandler(auth.handler)` for `GET` and `POST`.
+- **Network Boundary Protection (`src/proxy.ts`):** Next.js 16 proxy intercepts requests to `/dashboard` and checks for session cookies, redirecting unauthenticated visitors to `/auth/sign-in?callbackUrl=/dashboard`.
 
-### 2.3 Next.js 16 App Router API Handlers
-- **Hosted Checkout Session Route (`/api/checkout`):**
-  - Accepts `POST` with `planId` and optional customer details (`email`, `name`, `billingAddress`).
-  - Resolves plan configuration from [`src/config/pricing.ts`](file:///e:/work/DevfinityFrontend/src/config/pricing.ts).
-  - Calls `client.checkoutSessions.create({ product_cart: [{ product_id, quantity: 1 }], return_url, customer, metadata })`.
-  - Returns `{ checkoutUrl: session.checkout_url }` for client redirect.
-- **Standard Webhook Verification Route (`/api/webhook/dodo`):**
-  - Reads raw request body as string.
-  - Verifies signature using `client.webhooks.unwrap(rawBody, { headers: { 'webhook-id', 'webhook-signature', 'webhook-timestamp' } })`.
-  - Listens for `payment.succeeded`, `subscription.active`, `subscription.renewed`, and `subscription.cancelled`.
-  - Idempotency check: logs processed event IDs to prevent duplicate actions.
-  - Dispatches studio notification email via Resend to Devfinity founders (Devansh & Heena) with customer details, plan purchased, and payment confirmation.
-- **Customer Billing Portal Route (`/api/customer-portal`):**
-  - Generates hosted portal session URLs via `client.customerPortal.create({ customer_id })` allowing clients to view invoices, update card details, and manage subscriptions.
-
-### 2.4 User Interface & Client Experience ("Light Mode Plus")
-- **Dedicated Pricing Route (`/pricing`):**
-  - Interactive pricing switcher (monthly retainers vs. one-time sprint deposits).
-  - Glassmorphic plan cards (`backdrop-blur-md bg-white/70`, border rings, gradient glows).
-  - Feature lists with Lucide check icons, "Most Popular" badges, and direct "Book Sprint" / "Retain Studio" CTA buttons.
-  - Currency transparency notice explaining Dodo Payments as the Merchant of Record handling global tax remittance.
-- **Post-Checkout Onboarding Hub (`/checkout/success`):**
-  - Dynamic confirmation card with confetti celebration.
-  - Client onboarding checklist:
-    1. Check email for Dodo MoR VAT/tax invoice and receipt.
-    2. Schedule Technical Kickoff Call with founders Devansh & Heena.
-    3. Prepare project brief, repository, and design assets.
-  - Primary Action Button: "Schedule Kickoff Call" (linking to studio scheduling / contact intake).
-- **Checkout Cancellation Route (`/checkout/cancel`):**
-  - Polite recovery state reassuring the client that no charges were processed.
-  - Easy actions: "Return to Pricing" or "Chat with Devansh & Heena for Custom Scoping".
-
-### 2.5 Compliance & Legal Standards (AGENTS.md)
-- **Canonical Domain:** `https://devfinity.net` across all canonical tags, OpenGraph previews, and return URLs.
-- **Strict Human Attribution:** In all public copy, email templates, and pages, attribute engineering and design strictly to Devansh & Heena. Zero AI tool citations.
-- **Legal Document Updates:** Update [/refund](file:///e:/work/DevfinityFrontend/src/app/refund/page.tsx) and [/terms](file:///e:/work/DevfinityFrontend/src/app/terms/page.tsx) to explicitly reference Dodo Payments as the global Merchant of Record for software and digital service transactions.
+### 2.3 User Interface & Client Experience ("Light Mode Plus")
+- **Sign-In Page (`/auth/sign-in`):**
+  - Glassmorphic card (`backdrop-blur-md bg-white/80 border border-stone-200/80 shadow-xl`).
+  - Clean credentials form (Email, Password) with inline validation, loading states, and error toasts.
+  - "Don't have an account? Sign up" toggle link.
+- **Sign-Up Page (`/auth/sign-up`):**
+  - Clean registration form (Full Name, Email, Password, Confirm Password).
+  - Mandatory privacy consent checkbox adhering to Phase 6 compliance ("I agree to Devfinity Terms of Service and Privacy Policy").
+- **Client Dashboard (`/dashboard`):**
+  - Protected client workspace displaying active session status, client name, email, project inquiry history, and quick access to studio services and upcoming retainer billing (Phase 10).
+- **Navigation Integration:**
+  - Navbar updates to show a "Client Portal / Sign In" button or an authenticated User Avatar Dropdown with "Dashboard" and "Sign Out" actions.
 
 ---
 
 ## 3. Success Metrics
 
-1. `pnpm exec tsc --noEmit` exits with 0 errors across all routes and API handlers.
-2. `pnpm build` completes with 0 errors, statically prerendering `/pricing`, `/checkout/success`, and `/checkout/cancel`.
-3. Adding a new plan to `src/config/pricing.ts` immediately reflects on the `/pricing` page and in `/api/checkout` validation without component modifications.
-4. Cryptographic webhook verification rejects tampered or unsigned payloads with `401 Unauthorized`.
-5. Post-checkout flows provide clear next steps and kickoff call scheduling for paying clients.
+1. `pnpm exec tsc --noEmit` exits with 0 errors across all auth files, client hooks, and route handlers.
+2. `pnpm build` completes with 0 errors, prerendering auth pages and dashboard.
+3. Sign-in, sign-up, and sign-out flows execute smoothly with reactive session state in the browser.
+4. Unauthenticated visits to `/dashboard` are properly redirected to `/auth/sign-in`.

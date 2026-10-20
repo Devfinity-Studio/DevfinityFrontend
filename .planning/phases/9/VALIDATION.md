@@ -1,9 +1,9 @@
-# Phase 9: Dodo Payments Integration & Studio Retainer Checkout Architecture — Validation Strategy
+# Phase 9: Client Authentication System Architecture (Better Auth & PostgreSQL/Neon) — Validation Strategy
 
 **Date:** 2026-10-20  
 **Phase:** 9  
 **Status:** Defined  
-**Target:** 100% Verification across TypeScript, Next.js Build, and Dodo Route Handlers
+**Target:** 100% Verification across TypeScript, Next.js Build, Session State, and Route Protection
 
 ---
 
@@ -15,12 +15,12 @@ pnpm exec tsc --noEmit
 ```
 - **Criteria:** Exits with code `0` and 0 errors.
 - **Coverage:**
-  - `src/config/pricing.ts`: All plans strictly satisfy `PricingPlan` interface.
-  - `src/lib/dodo-env.ts`: Narrows to `'test_mode' | 'live_mode'`.
-  - `src/lib/dodo.ts`: Initializes `DodoPayments` without type errors.
-  - `src/app/api/checkout/route.ts`: Strongly typed request/response with error handling.
-  - `src/app/api/webhook/dodo/route.ts`: Raw body string unwrap and event type exhaustiveness.
-  - `src/app/pricing/page.tsx` & components: Strict prop types and Next.js 16 metadata types.
+  - `src/lib/auth.ts`: Better Auth server configuration with PostgreSQL pool types.
+  - `src/lib/auth-client.ts`: Better Auth React client types.
+  - `src/app/api/auth/[...all]/route.ts`: App Router handler types.
+  - `src/app/auth/sign-in/page.tsx`: Credentials input types and submission event handlers.
+  - `src/app/auth/sign-up/page.tsx`: Registration validation types.
+  - `src/app/dashboard/page.tsx`: Protected dashboard component types.
 
 ### Gate 2: Production Build Verification
 ```bash
@@ -28,33 +28,26 @@ pnpm build
 ```
 - **Criteria:** Production build completes with code `0`.
 - **Coverage:**
-  - Route `/pricing` compiles and prerenders cleanly.
-  - Route `/checkout/success` compiles and prerenders cleanly with `<Suspense>` handling for query parameters.
-  - Route `/checkout/cancel` compiles and prerenders cleanly.
-  - API routes `/api/checkout`, `/api/webhook/dodo`, and `/api/customer-portal` compile without bundling private server keys into client bundles.
+  - Routes `/auth/sign-in` and `/auth/sign-up` compile and statically optimize.
+  - Route `/dashboard` compiles with client session boundaries.
+  - Wildcard route `/api/auth/[...all]` compiles cleanly for Edge/Node environments.
 
 ---
 
 ## 2. Behavioral & Security Verification
 
-### Gate 3: Webhook Cryptographic Rejection Test
-- **Test:** Send a POST request to `/api/webhook/dodo` without valid Standard Webhooks headers or with tampered body.
-- **Expected Result:** HTTP `401 Unauthorized` response with `{ error: "Invalid webhook signature" }`.
+### Gate 3: Unauthenticated Access Redirection
+- **Test:** Request `/dashboard` in an unauthenticated browser state.
+- **Expected Result:** Immediate redirect to `/auth/sign-in?callbackUrl=%2Fdashboard`.
 
-### Gate 4: Checkout Plan Validation Test
-- **Test:** Send a POST request to `/api/checkout` with an invalid or non-existent `planId`.
-- **Expected Result:** HTTP `400 Bad Request` response with `{ error: "Invalid pricing plan ID" }`.
+### Gate 4: Session Cookie Security
+- **Criteria:** Session cookies must be marked `HttpOnly`, `SameSite=Lax`, and `Secure` (in production).
 
-### Gate 5: Config-Driven Extensibility Test
-- **Test:** Verify that adding a mock plan in `src/config/pricing.ts` immediately appears in `/pricing` without modifying any React component JSX or logic.
-- **Expected Result:** The new plan renders in the appropriate tab (one-time or monthly) with all features, pricing, and functional checkout button.
-
-### Gate 6: Canonical Domain & Brand Compliance (AGENTS.md)
+### Gate 5: Brand & Attribution Integrity (AGENTS.md)
 - **Criteria:**
-  - Canonical URL for `/pricing` is `https://devfinity.net/pricing`.
-  - All public copy references craftsmanship by Devansh & Heena.
-  - Zero AI tool attributions appear anywhere in customer-facing copy.
-  - Production git branch is `prod`; zero unprompted `git push` operations.
+  - Canonical URL for all auth pages is `https://devfinity.net/...`.
+  - Zero AI tool citations in customer-facing UI.
+  - Explicit human craftsmanship attributed to founders Devansh & Heena.
 
 ---
 

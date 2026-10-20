@@ -1,148 +1,145 @@
-# Phase 9: Dodo Payments Integration & Studio Retainer Checkout Architecture — Research
+# Phase 9: Client Authentication System Architecture (Better Auth & PostgreSQL/Neon) — Research
 
 **Date:** 2026-10-20  
 **Phase:** 9  
 **Status:** Complete  
-**Reference Document:** Dodo Payments Official Documentation (`https://docs.dodopayments.com/llms-full.txt`)
+**Reference Document:** Better Auth Documentation & Best Practices
 
 ---
 
-## 1. Dodo Payments Architecture & Core Concepts
+## 1. Better Auth Engine & Architecture
 
-### 1.1 Merchant of Record (MoR) Mechanics
-- **Role:** Dodo Payments acts as the Merchant of Record for Devfinity. They assume legal responsibility for processing transactions, remitting global sales tax/VAT across 100+ countries, generating compliant customer tax invoices, and shielding the studio from card network dispute overhead.
-- **Base URLs:**
-  - **Live Mode:** `https://live.dodopayments.com`
-  - **Test Mode:** `https://test.dodopayments.com`
-  - *(Note: `api.dodopayments.com` has no DNS record and must never be called directly).*
-- **Authentication:** Bearer token via `Authorization: Bearer dodo_test_...` or `dodo_live_...`.
+### 1.1 Why Better Auth
+- **Next.js 16 & React 19 Native:** Full support for React 19 Client/Server Components and App Router route handlers.
+- **First-Class Dodo Payments Adapter:** Official `@dodopayments/better-auth` plugin bridges Better Auth directly into Dodo customer synchronization, session checkouts, and customer portals in Phase 10.
+- **Zero Third-Party Vendor Lock-in:** User records, credentials, and sessions are stored in your own PostgreSQL / Neon database rather than a proprietary hosted silo.
+- **Comprehensive Built-in Security:**
+  - Salted and hashed passwords (Argon2 / Scrypt).
+  - Encrypted, HTTP-only, secure, SameSite session cookies.
+  - Automatic CSRF protection.
+  - Constant-time string comparisons to prevent timing attacks.
 
-### 1.2 SDK Installation & Initialization
-- **Package:** `dodopayments` (official TypeScript SDK)
-- **Runtime Environment:** Node.js 18+ / Next.js 16 App Router
-- **Client Construction:**
-  ```typescript
-  import DodoPayments from 'dodopayments';
-  import { dodoEnvironment } from '@/lib/dodo-env';
+### 1.2 Database Engine (Neon Serverless PostgreSQL)
+- **Driver:** `pg` (`Pool`) or `@neondatabase/serverless`.
+- **Database Tables:**
+  ```sql
+  CREATE TABLE "user" (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    emailVerified BOOLEAN NOT NULL DEFAULT FALSE,
+    image TEXT,
+    createdAt TIMESTAMP NOT NULL DEFAULT NOW(),
+    updatedAt TIMESTAMP NOT NULL DEFAULT NOW()
+  );
 
-  export const dodoClient = new DodoPayments({
-    bearerToken: process.env.DODO_PAYMENTS_API_KEY,
-    environment: dodoEnvironment, // 'test_mode' | 'live_mode'
-  });
+  CREATE TABLE "session" (
+    id TEXT PRIMARY KEY,
+    userId TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+    token TEXT NOT NULL UNIQUE,
+    expiresAt TIMESTAMP NOT NULL,
+    ipAddress TEXT,
+    userAgent TEXT,
+    createdAt TIMESTAMP NOT NULL DEFAULT NOW(),
+    updatedAt TIMESTAMP NOT NULL DEFAULT NOW()
+  );
+
+  CREATE TABLE "account" (
+    id TEXT PRIMARY KEY,
+    userId TEXT NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+    accountId TEXT NOT NULL,
+    providerId TEXT NOT NULL,
+    accessToken TEXT,
+    refreshToken TEXT,
+    accessTokenExpiresAt TIMESTAMP,
+    refreshTokenExpiresAt TIMESTAMP,
+    scope TEXT,
+    idToken TEXT,
+    password TEXT,
+    createdAt TIMESTAMP NOT NULL DEFAULT NOW(),
+    updatedAt TIMESTAMP NOT NULL DEFAULT NOW()
+  );
+
+  CREATE TABLE "verification" (
+    id TEXT PRIMARY KEY,
+    identifier TEXT NOT NULL,
+    value TEXT NOT NULL,
+    expiresAt TIMESTAMP NOT NULL,
+    createdAt TIMESTAMP NOT NULL DEFAULT NOW(),
+    updatedAt TIMESTAMP NOT NULL DEFAULT NOW()
+  );
   ```
-- **Safe Environment Narrowing:**
-  In TypeScript, `process.env.DODO_PAYMENTS_ENVIRONMENT` is `string | undefined`. The SDK requires literal union `'test_mode' | 'live_mode'`.
-  ```typescript
-  // src/lib/dodo-env.ts
-  export const dodoEnvironment: 'test_mode' | 'live_mode' =
-    process.env.DODO_PAYMENTS_ENVIRONMENT === 'live_mode' ? 'live_mode' : 'test_mode';
-  ```
-  Defaulting to `'test_mode'` ensures local development or missing configuration never accidentally charges real cards.
 
 ---
 
-## 2. API Route Handlers in Next.js 16 App Router
+## 2. Next.js 16 Route Handler & Client Setup
 
-### 2.1 Hosted Checkout Sessions (`/api/checkout`)
-- **API Method:** `client.checkoutSessions.create(params)`
-- **Request Parameters:**
-  ```typescript
-  const session = await dodoClient.checkoutSessions.create({
-    product_cart: [{ product_id: resolvedProductId, quantity: 1 }],
-    customer: {
-      email: customerEmail,
-      name: customerName,
-    },
-    return_url: `${process.env.NEXT_PUBLIC_APP_URL || 'https://devfinity.net'}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
-    metadata: {
-      plan_id: planId,
-      source: 'devfinity_web_pricing',
-    },
-  });
-  ```
-- **Response:** Returns `session.checkout_url` to client for browser redirect.
-
-### 2.2 Standard Webhooks Verification (`/api/webhook/dodo`)
-- **Spec:** Standard Webhooks specification (HMAC-SHA256 over `webhook-id.webhook-timestamp.raw_body`).
-- **Signature Verification:**
-  Never hand-roll HMAC or parse JSON before verification. Next.js App Router provides `await req.text()` which preserves byte accuracy:
-  ```typescript
-  const webhookId = req.headers.get('webhook-id');
-  const webhookSignature = req.headers.get('webhook-signature');
-  const webhookTimestamp = req.headers.get('webhook-timestamp');
-  const rawBody = await req.text();
-
-  const event = dodoClient.webhooks.unwrap(rawBody, {
-    headers: {
-      'webhook-id': webhookId,
-      'webhook-signature': webhookSignature,
-      'webhook-timestamp': webhookTimestamp,
-    },
-  });
-  ```
-- **Critical Webhook Events:**
-  - `payment.succeeded`: Fires when one-time sprint deposits or consultation payments succeed.
-  - `subscription.active`: Fires when a recurring retainer subscription is activated.
-  - `subscription.renewed`: Fires upon recurring billing cycle renewals.
-  - `subscription.cancelled`: Fires if a retainer is terminated.
-- **Idempotency:** Webhook requests may be retried. Use an in-memory/cache set or database check on `webhook-id` to prevent duplicate emails or actions.
-
-### 2.3 Customer Billing Portal (`/api/customer-portal`)
-- **API Method:** `client.customerPortal.create({ customer_id })`
-- **Security Rule:** Never accept unauthenticated `customer_id` from query parameters without verification. Provide a secure endpoint that generates a short-lived portal session link for clients.
-
----
-
-## 3. Config-Driven Pricing Architecture (`src/config/pricing.ts`)
-
-To satisfy the developer requirement (*"I as a developer should be able to add, remove, change plans and prices"*), all plan definitions reside in a clean configuration schema:
-
+### 2.1 Catch-All Route Handler
+Better Auth uses a wildcard route handler in Next.js App Router:
 ```typescript
-export interface PricingPlan {
-  id: string;
-  name: string;
-  tagline: string;
-  badge?: string;
-  price: number; // in USD
-  currency: string;
-  interval: 'one_time' | 'month';
-  dodoProductId: string;
-  featured?: boolean;
-  features: string[];
-  ctaText: string;
-  idealFor: string;
-}
+// src/app/api/auth/[...all]/route.ts
+import { auth } from "@/lib/auth";
+import { toNextJsHandler } from "better-auth/next-js";
+
+export const { GET, POST } = toNextJsHandler(auth.handler);
 ```
 
-This decouples the visual presentation from the payment processing logic:
-- Adding a new plan takes 10 lines of config.
-- Updating prices or features updates the UI and backend validation simultaneously.
-- Graceful fallback product IDs allow offline/preview testing without active Dodo API access.
+### 2.2 Server Instance (`src/lib/auth.ts`)
+```typescript
+import { betterAuth } from "better-auth";
+import { Pool } from "pg";
+
+export const auth = betterAuth({
+  database: new Pool({
+    connectionString: process.env.DATABASE_URL,
+  }),
+  emailAndPassword: {
+    enabled: true,
+    autoSignIn: true,
+  },
+  session: {
+    expiresIn: 60 * 60 * 24 * 7, // 7 days
+    updateAge: 60 * 60 * 24, // 1 day
+  },
+  secret: process.env.BETTER_AUTH_SECRET || "devfinity-default-auth-secret-key-32-chars-min",
+  baseURL: process.env.BETTER_AUTH_URL || "https://devfinity.net",
+});
+```
+
+### 2.3 Browser Client (`src/lib/auth-client.ts`)
+```typescript
+import { createAuthClient } from "better-auth/react";
+
+export const authClient = createAuthClient({
+  baseURL: typeof window !== "undefined" 
+    ? window.location.origin 
+    : (process.env.NEXT_PUBLIC_APP_URL || "https://devfinity.net"),
+});
+
+export const { signIn, signUp, signOut, useSession } = authClient;
+```
 
 ---
 
-## 4. Visual Design & Brand Alignment ("Light Mode Plus")
+## 3. Next.js 16 Network Boundary (`src/proxy.ts`)
 
-- **Aesthetic:** `bg-stone-50`, `#FAFAFA` cards, translucent backdrop blur (`backdrop-blur-md bg-white/80`), subtle slate border rings (`border-stone-200/80`), and vibrant brand gradients (Electric Indigo to Sunset Tangerine).
-- **Interactive Elements:** Billing interval toggle switch (One-Time Sprint Deposits vs. Monthly Studio Retainers), hover tilt micro-interactions, expandable feature breakdown, and animated celebratory confetti upon successful checkout completion.
-- **Human Attribution:** Explicitly attributes studio engineering and architectural leadership to founders Devansh & Heena, keeping 100% human craftsmanship in all copy.
+Devfinity migrated from legacy `middleware.ts` to Next.js 16 `src/proxy.ts`. We will configure `proxy.ts` to inspect the Better Auth session cookie (`better-auth.session_token` / `__Secure-better-auth.session_token`):
+- Protected path: `/dashboard`
+- If unauthenticated, redirect to `/auth/sign-in?callbackUrl=/dashboard`
+- If already authenticated and visiting `/auth/sign-in` or `/auth/sign-up`, redirect directly to `/dashboard`.
 
 ---
 
-## 5. Security & Threat Modeling
+## 4. Security Threat Modeling
 
-| Threat | Risk Level | Mitigation in Phase 9 |
+| Threat | Risk Level | Mitigation |
 | :--- | :--- | :--- |
-| **Tampered Webhook Payload** | Critical | Standard Webhooks HMAC-SHA256 signature verification over raw request body via `client.webhooks.unwrap()`. Rejects invalid signatures with 401. |
-| **Webhook Replay Attack** | High | Validation of `webhook-timestamp` (enforced by SDK) and idempotency deduplication by `webhook-id`. |
-| **Accidental Live Card Charges** | High | Type-narrowed `dodoEnvironment` defaulting to `'test_mode'` unless `DODO_PAYMENTS_ENVIRONMENT === 'live_mode'` explicitly. |
-| **Leaked API Keys** | Critical | Client-side bundle isolation: `DODO_PAYMENTS_API_KEY` and `DODO_PAYMENTS_WEBHOOK_KEY` are only ever accessed in server-side route handlers. Never prefixed with `NEXT_PUBLIC_`. |
-| **Unauthenticated Portal Access** | Medium | `/api/customer-portal` validates session before calling `client.customerPortal.create()`. |
+| **Credential Stuffing / Brute Force** | High | Rate-limiting on authentication endpoints, robust password hashing. |
+| **Session Hijacking** | Critical | Secure, HTTP-only SameSite cookies with strict domain binding; rotate tokens on privilege change. |
+| **XSS Token Theft** | Critical | Session tokens reside in HTTP-only cookies, completely inaccessible to JavaScript. |
+| **CSRF Attacks** | High | Better Auth enforces built-in double-submit CSRF cookie tokens on mutating requests. |
+| **Build Failure without Database** | Medium | Graceful connection pool instantiation so Next.js static prerendering doesn't fail if `DATABASE_URL` is temporarily offline during build. |
 
 ---
 
-## 6. Validation Strategy (Nyquist Verification)
-
-- **Static Type Safety:** `pnpm exec tsc --noEmit` verifies strict types for SDK methods, route handler signatures, and pricing configuration.
-- **Build Verification:** `pnpm build` verifies that `/pricing`, `/checkout/success`, and `/checkout/cancel` build cleanly and prerender without hydration mismatch.
-- **Route Handler Tests:** Test `/api/checkout` with invalid plan IDs (returns 400), valid plan IDs (returns 200 with checkout URL), and verify `/api/webhook/dodo` rejects unsigned POST requests with 401.
+*Research concluded and ready for validation strategy.*

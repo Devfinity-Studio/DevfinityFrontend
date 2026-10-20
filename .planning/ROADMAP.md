@@ -97,15 +97,34 @@
       2. *"High-Performance Workflows with Next.js, TypeScript, and Drizzle ORM"*
   - **4. Community Authority & Leadership Footprint:**
     - Visually striking 'Community & Leadership' showcase highlighting real-world technical footprint: organizing GDG Baroda DevFest 2025 and robotics competitions at IIT Bombay's Techfest (Cozmoclench).
-## Phase 9: Dodo Payments Integration & Studio Retainer Checkout Architecture
-- **Goal:** Integrate Dodo Payments into Devfinity's Next.js 16 App Router architecture as the Merchant of Record (MoR), enabling transparent studio pricing, one-time project sprint deposits, recurring retainer subscriptions, cryptographic webhook verification via Standard Webhooks, and self-serve customer billing portal sessions.
+## Phase 9: Client Authentication System Architecture (Better Auth & PostgreSQL/Neon)
+- **Goal:** Implement a production-grade, secure authentication system using Better Auth backed by PostgreSQL (Neon Serverless), establishing client accounts, session cookies, OAuth & credentials login, protected dashboard routing, and user profile management in Devfinity's "Light Mode Plus" aesthetic.
 - **Deliverables:**
-  - **1. Dodo SDK Core & Environment Configuration:**
-    - Install and configure `@dodopayments/nextjs` / `dodopayments` SDK with TypeScript strict type definitions.
+  - **1. Better Auth & Database Engine Setup:**
+    - Install `better-auth`, `pg` / `@neondatabase/serverless`, and configure schema migrations.
+    - Setup `src/lib/auth.ts` (server instance) and `src/lib/auth-client.ts` (React client hooks).
+    - Configure environment variables (`BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `DATABASE_URL`).
+  - **2. Next.js 16 App Router Route Handlers & Middleware:**
+    - Mount Better Auth wildcard route handler at `src/app/api/auth/[...all]/route.ts`.
+    - Protect client dashboard and account areas in `src/proxy.ts` (Next.js 16 network boundary).
+  - **3. Authentication UI & Session Components ("Light Mode Plus" Aesthetic):**
+    - Sign-In & Sign-Up modal/page (`/auth/sign-in`, `/auth/sign-up`) with email/password and social login options.
+    - User Profile & Session Dropdown in Navbar showing authenticated client status, avatar, and sign-out button.
+    - Protected Client Dashboard (`/dashboard`) displaying active client session, project inquiry status, and billing shortcuts.
+  - **4. Brand & Security Compliance:**
+    - Canonical URL compliance `https://devfinity.net`.
+    - Strict human craftsmanship attributed to Devansh & Heena. Zero AI tool citations in customer-facing UI.
+
+## Phase 10: Dodo Payments Integration & Studio Retainer Checkout Architecture (@dodopayments/better-auth & Next.js 16 App Router)
+- **Goal:** Integrate Dodo Payments into Devfinity's Next.js 16 App Router architecture using `@dodopayments/better-auth` as the Merchant of Record (MoR), linking authenticated client accounts to Dodo customers, enabling transparent studio pricing, one-time project sprint deposits, recurring retainer subscriptions, cryptographic webhook verification via Standard Webhooks, and self-serve customer billing portal sessions.
+- **Deliverables:**
+  - **1. Dodo Better Auth Plugin & Core Environment Configuration:**
+    - Install and configure `@dodopayments/better-auth` and `dodopayments` SDK with TypeScript strict type definitions.
+    - Synchronize Better Auth users with Dodo customer records on signup (`createCustomerOnSignUp: true`).
     - Setup `src/lib/dodo-env.ts` and `src/lib/dodo.ts` environment helpers defaulting safely to `test_mode` during development.
     - Configure environment variables (`DODO_PAYMENTS_API_KEY`, `DODO_PAYMENTS_WEBHOOK_KEY`, `DODO_PAYMENTS_ENVIRONMENT`, `DODO_PAYMENTS_RETURN_URL`).
   - **2. Next.js App Router API Route Handlers:**
-    - Checkout Session Endpoint (`/api/checkout`): Create hosted checkout sessions via `client.checkoutSessions.create` with custom customer metadata, dynamic product cart, and return URLs.
+    - Checkout Session Endpoint (`/api/checkout`): Create authenticated checkout sessions with signed-in user metadata, dynamic product cart, and return URLs.
     - Webhook Verification Route (`/api/webhook/dodo`): Cryptographic HMAC-SHA256 signature verification over raw request body (`webhook-id`, `webhook-timestamp`, `webhook-signature`), handling `payment.succeeded`, `subscription.active`, `subscription.renewed`, and `subscription.cancelled` with idempotency.
     - Customer Portal Route (`/api/customer-portal`): Authenticated endpoint generating time-bound portal sessions for clients to view invoices and manage payment methods.
   - **3. Studio Retainer & Pricing Showcase UI ("Light Mode Plus" Aesthetic):**
@@ -115,3 +134,4 @@
   - **4. Compliance & Merchant of Record Alignment:**
     - Cross-link MoR invoicing and taxation transparency in Devfinity legal documentation (`/refund`, `/terms`, `/privacy`).
     - Adhere strictly to Devfinity AGENTS.md standards: canonical domain `https://devfinity.net`, zero AI mentions in client-facing copy, attributed to Devansh & Heena.
+
